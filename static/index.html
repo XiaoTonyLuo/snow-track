@@ -800,16 +800,137 @@ function closeDetail() {
   history.replaceState(null, '', location.pathname + location.search);
 }
 
-async function fetchPayload(force) {
-  if (location.protocol !== 'file:') {
-    try {
-      const res = await fetch('/api/data' + (force ? '?force=1' : ''), { cache: 'no-store' });
-      if (res.ok) return await res.json();
-    } catch (e) { /* static hosting fallback */ }
+const LIVE_HOURLY = ['snowfall', 'rain', 'showers', 'temperature_2m', 'wind_speed_10m', 'wind_gusts_10m', 'snow_depth', 'freezing_level_height'];
+const LIVE_DAILY = ['snowfall_sum', 'rain_sum', 'showers_sum', 'temperature_2m_max', 'temperature_2m_min', 'wind_gusts_10m_max', 'precipitation_sum'];
+const LIVE_DIGITS = {
+  snowfall: 2, rain: 2, showers: 2, temperature_2m: 1, wind_speed_10m: 1, wind_gusts_10m: 1,
+  snow_depth: 3, freezing_level_height: 0, snowfall_sum: 2, rain_sum: 1, showers_sum: 1,
+  temperature_2m_max: 1, temperature_2m_min: 1, wind_gusts_10m_max: 1, precipitation_sum: 1,
+};
+const STATIC_STALE_SECONDS = 30 * 60;
+
+function liveClean(arr, digits) {
+  if (!Array.isArray(arr)) return null;
+  return arr.map((v) => (v == null ? null : Number(Number(v).toFixed(digits))));
+}
+function liveAvg(seriesList, digits) {
+  const n = seriesList[0].length;
+  const out = new Array(n);
+  for (let i = 0; i < n; i++) {
+    let sum = 0, cnt = 0;
+    for (const s of seriesList) {
+      const v = s[i];
+      if (v != null) { sum += v; cnt++; }
+    }
+    out[i] = cnt ? Number((sum / cnt).toFixed(digits)) : null;
   }
-  const res = await fetch('./data.json', { cache: 'no-store' });
-  if (!res.ok) throw new Error('HTTP ' + res.status);
-  return await res.json();
+  return out;
+}
+function livePointModels(data, models) {
+  const hourlyRaw = data.hourly || {};
+  const dailyRaw = data.daily || {};
+  const out = {};
+  for (const m of models) {
+    if (!(`snowfall_${m}` in hourlyRaw)) continue;
+    const hourly = { time: hourlyRaw.time };
+    for (const v of LIVE_HOURLY) hourly[v] = liveClean(hourlyRaw[`${v}_${m}`], LIVE_DIGITS[v]);
+    const daily = { time: dailyRaw.time };
+    for (const v of LIVE_DAILY) daily[v] = liveClean(dailyRaw[`${v}_${m}`], LIVE_DIGITS[v]);
+    out[m] = { hourly, daily };
+  }
+  const members = models.filter((m) => m !== 'best_match' && out[m]);
+  if (members.length >= 2) {
+    const hourly = { time: out[members[0]].hourly.time };
+    const daily = { time: out[members[0]].daily.time };
+    for (const v of LIVE_HOURLY) {
+      const series = members.map((m) => out[m].hourly[v]).filter((s) => s != null);
+      hourly[v] = series.length ? liveAvg(series, LIVE_DIGITS[v]) : null;
+    }
+    for (const v of LIVE_DAILY) {
+      const series = members.map((m) => out[m].daily[v]).filter((s) => s != null);
+      daily[v] = series.length ? liveAvg(series, LIVE_DIGITS[v]) : null;
+    }
+    out.consensus = { hourly, daily };
+  }
+  return out;
+}
+async function liveFetchOne(resort, models, days) {
+  const pts = resort.points;
+  const params = new URLSearchParams({
+    latitude: pts.map((p) => p.lat).join(','),
+    longitude: pts.map((p) => p.lon).join(','),
+    elevation: pts.map((p) => p.elevation).join(','),
+    hourly: LIVE_HOURLY.join(','),
+    daily: LIVE_DAILY.join(','),
+    timezone: resort.tz || 'auto',
+    forecast_days: String(days),
+    models: models.join(','),
+  });
+  const url = 'https://api.open-meteo.com/v1/forecast?' + params.toString();
+  let lastErr;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('Open-Meteo HTTP ' + res.status);
+      const raw = await res.json();
+      if (raw.error) throw new Error(raw.reason || 'Open-Meteo error');
+      const list = Array.isArray(raw) ? raw : [raw];
+      return {
+        ...resort,
+        points: pts.map((p, k) => ({ ...p, tz: resort.tz || 'auto', models: livePointModels(list[k] || {}, models) })),
+      };
+    } catch (e) {
+      lastErr = e;
+      if (attempt < 2) await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+    }
+  }
+  throw lastErr;
+}
+async function liveFetch(base) {
+  const models = (base.models || []).filter((m) => m !== 'consensus');
+  const days = base.forecast_days || 16;
+  const results = new Array(base.resorts.length);
+  const errors = [];
+  let next = 0;
+  async function worker() {
+    while (next < base.resorts.length) {
+      const idx = next++;
+      const r = base.resorts[idx];
+      try {
+        results[idx] = await liveFetchOne(r, models, days);
+      } catch (e) {
+        errors.push({ resort: r.id, error: String(e.message || e) });
+        results[idx] = r;
+      }
+    }
+  }
+  await Promise.all([worker(), worker(), worker()]);
+  if (errors.length === base.resorts.length) throw new Error(errors[0].error || 'live fetch failed');
+  return {
+    generated_at: new Date().toISOString().replace(/\.\d{3}Z$/, '+00:00'),
+    fetched_at: Date.now() / 1000,
+    forecast_days: days,
+    models: base.models,
+    resorts: results,
+    errors,
+  };
+}
+
+function applyData(body) {
+  state.data = body;
+  renderChips();
+  renderTabs();
+  renderCards();
+  renderStatus();
+  if (state.selected && body.resorts.some((r) => r.id === state.selected)) {
+    if (!$('overlay').classList.contains('open')) {
+      $('overlay').classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+    renderDetail();
+  } else {
+    state.selected = null;
+  }
 }
 
 async function fetchData(force = false) {
@@ -819,21 +940,32 @@ async function fetchData(force = false) {
   btn.disabled = true;
   btn.textContent = force ? '刷新中…' : '加载中…';
   try {
-    const body = await fetchPayload(force);
-    if (body.error && !body.resorts) throw new Error(body.error);
-    state.data = body;
-    renderChips();
-    renderTabs();
-    renderCards();
-    renderStatus();
-    if (state.selected && body.resorts.some((r) => r.id === state.selected)) {
-      if (!$('overlay').classList.contains('open')) {
-        $('overlay').classList.add('open');
-        document.body.style.overflow = 'hidden';
-      }
-      renderDetail();
+    let body = null;
+    if (location.protocol !== 'file:') {
+      try {
+        const res = await fetch('/api/data' + (force ? '?force=1' : ''), { cache: 'no-store' });
+        if (res.ok) body = await res.json();
+      } catch (e) { /* static hosting */ }
+    }
+    if (body) {
+      if (body.error && !body.resorts) throw new Error(body.error);
+      applyData(body);
     } else {
-      state.selected = null;
+      const res = await fetch('./data.json', { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const cached = await res.json();
+      if (cached.error && !cached.resorts) throw new Error(cached.error);
+      applyData(cached);
+      const age = cached.fetched_at ? Date.now() / 1000 - cached.fetched_at : Infinity;
+      if (force || age > STATIC_STALE_SECONDS) {
+        $('status').innerHTML = '静态数据较旧，正在从 Open-Meteo 拉取实时预报…';
+        try {
+          applyData(await liveFetch(cached));
+        } catch (e) {
+          renderStatus();
+          $('status').innerHTML += ` · <span class="warn">实时拉取失败：${String(e.message || e)}</span>`;
+        }
+      }
     }
   } catch (err) {
     $('status').innerHTML = `<span class="warn">加载失败：${String(err.message || err)}</span>`;
