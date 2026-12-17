@@ -958,7 +958,7 @@ async function fetchData(force = false) {
       applyData(cached);
       const age = cached.fetched_at ? Date.now() / 1000 - cached.fetched_at : Infinity;
       if (force || age > STATIC_STALE_SECONDS) {
-        $('status').innerHTML = '静态数据较旧，正在从 Open-Meteo 拉取实时预报…';
+        $('status').innerHTML = force ? '正在从 Open-Meteo 拉取实时预报…' : '静态数据较旧，正在从 Open-Meteo 拉取实时预报…';
         try {
           applyData(await liveFetch(cached));
         } catch (e) {
