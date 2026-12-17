@@ -97,10 +97,10 @@
   .num { font-size: 34px; font-weight: 700; letter-spacing: -0.5px; color: #f0f9ff; font-variant-numeric: tabular-nums; }
   .unit { font-size: 13px; color: var(--accent); }
   .hero-lbl { color: var(--dim); font-size: 11px; }
-  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 12px; }
+  .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-top: 12px; }
   .stats > div { display: flex; flex-direction: column; }
   .stats b { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .stats span { font-size: 10px; color: var(--dim); }
+  .stats span { font-size: 9px; color: var(--dim); white-space: nowrap; }
   .points { margin-top: 12px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.05); }
   .pt-head, .pt-row { display: grid; grid-template-columns: 1.25fr 0.85fr 0.85fr 0.6fr auto; align-items: center; gap: 3px; }
   .pt-head { color: var(--dim); font-size: 10px; padding-bottom: 3px; }
@@ -210,7 +210,7 @@
   <div class="top-inner">
     <div class="brand-row">
       <h1>SNOW<span class="accent">TRACK</span></h1>
-      <span class="subtitle">雪场降雪看板 · Open-Meteo 多模型 · 每 15 分钟自动更新</span>
+      <span class="subtitle">雪场降雪看板 · Open-Meteo 多模型 · 16 天预报 · 每 15 分钟自动更新</span>
     </div>
     <div class="controls">
       <div class="group" id="region-tabs"></div>
@@ -221,6 +221,7 @@
           <option value="s72">72h 降雪</option>
           <option value="s24">24h 降雪</option>
           <option value="s7">7 天降雪</option>
+          <option value="s15">15 天降雪</option>
           <option value="elev">海拔</option>
           <option value="name">名称</option>
         </select>
@@ -236,6 +237,7 @@
   <footer>
     数据源：<a href="https://open-meteo.com/" style="color:var(--muted)">Open-Meteo</a>（ECMWF IFS / AIFS、GFS、ICON、JMA、CMA GRAPES，均为公开模型）。
     “共识”为上述 6 个模型逐小时可用值的等权平均（缺测值不参与）。
+    最长 16 天预报；带 <code>*</code> 的 15 天数值表示该模型覆盖不足（ICON 约 7.5 天、JMA 约 11 天、CMA 约 5 天），只累计已有预报。远期预报不确定性高，仅作趋势参考。
     降雪单位 cm，降雨为 rain + showers（mm），雪深为模型雪深，零度层高度为 freezing level。
     山顶、山脚取滑雪索道上下站，半山取区内站点或索道中段。海拔为地形估算值。点位来源：
     <a href="https://openskidata.org/">OpenSkiData</a> /
@@ -315,6 +317,13 @@ function sumRange(arr, start, count) {
   for (let i = start; i < end; i++) s += arr[i] ?? 0;
   return s;
 }
+function coverage(arr, start, count) {
+  if (!Array.isArray(arr) || !count) return 0;
+  const end = Math.min(arr.length, start + count);
+  let have = 0;
+  for (let i = start; i < end; i++) if (arr[i] != null) have++;
+  return have / count;
+}
 
 function modelKeys(point) {
   const order = state.data?.models || [];
@@ -363,9 +372,12 @@ function metrics(point, model) {
     s24: sumRange(h.snowfall, i, 24),
     s72: sumRange(h.snowfall, i, 72),
     s7: sumRange(h.snowfall, i, 168),
+    s15: sumRange(h.snowfall, i, 360),
+    s15cov: coverage(h.snowfall, i, 360),
     r24: sumRange(rain, i, 24),
     r72: sumRange(rain, i, 72),
     r7: sumRange(rain, i, 168),
+    r15: sumRange(rain, i, 360),
     temp: at(h.temperature_2m, i),
     wind: at(h.wind_speed_10m, i),
     gust: at(h.wind_gusts_10m, i),
@@ -452,6 +464,7 @@ function renderCards() {
     s72: (a, b) => b.sm.s72 - a.sm.s72,
     s24: (a, b) => b.sm.s24 - a.sm.s24,
     s7: (a, b) => b.sm.s7 - a.sm.s7,
+    s15: (a, b) => b.sm.s15 - a.sm.s15,
     elev: (a, b) => b.mid.elevation - a.mid.elevation,
     name: (a, b) => a.r.name.localeCompare(b.r.name, 'zh'),
   };
@@ -488,8 +501,9 @@ function renderCards() {
         <div class="hero-lbl">半山 ${mid.elevation}m · 未来 72h 降雪 · ${MODEL_NAME[state.model] || state.model}</div>
       </div>
       <div class="stats">
-        <div><b>${fmt(m.s24, 1)}</b><span>24h 降雪 cm</span></div>
-        <div><b>${fmt(m.s7, 1)}</b><span>7 天降雪 cm</span></div>
+        <div><b>${fmt(m.s24, 1)}</b><span>24h 雪 cm</span></div>
+        <div><b>${fmt(m.s7, 1)}</b><span>7 天雪 cm</span></div>
+        <div title="${m.s15cov < 0.9 ? '该模型覆盖不足 15 天，仅累计已有预报' : ''}"><b>${fmt(m.s15, 1)}${m.s15cov < 0.9 ? '*' : ''}</b><span>15 天雪 cm</span></div>
         <div><b>${fmt(m.temp, 1)}°</b><span>当前气温</span></div>
         <div><b>${fmt(m.gust, 0)}</b><span>阵风 km/h</span></div>
       </div>
@@ -548,6 +562,7 @@ function renderDetail() {
       <td class="snow-val">${fmt(mm.s72, 1)}</td>
       <td class="rain-val">${fmt(mm.r72, 1)}</td>
       <td class="snow-val">${fmt(mm.s7, 1)}</td>
+      <td class="snow-val">${fmt(mm.s15, 1)}${mm.s15cov < 0.9 ? '*' : ''}</td>
       <td class="${mm.temp != null && mm.temp <= 0 ? 'cold' : 'warm'}">${fmt(mm.temp, 1)}°</td>
       <td>${mm.depth == null ? '—' : fmt(mm.depth * 100, 0) + ' cm'}</td>
     </tr>`;
@@ -594,6 +609,7 @@ function renderDetail() {
       ${statBox(fmt(m.s72, 1) + ' cm', `未来 72h 降雪 · ${point.label}`)}
       ${statBox(fmt(m.r72, 1) + ' mm', `未来 72h 降雨 · ${point.label}`)}
       ${statBox(fmt(m.s7, 1) + ' cm', '未来 7 天降雪')}
+      ${statBox(fmt(m.s15, 1) + ' cm' + (m.s15cov < 0.9 ? '*' : ''), '未来 15 天降雪')}
       ${statBox(fmt(m.temp, 1) + '°C', '当前气温')}
       ${statBox(m.depth == null ? '—' : fmt(m.depth * 100, 0) + ' cm', '模型雪深')}
       ${statBox(m.fl == null ? '—' : Math.round(m.fl).toLocaleString() + ' m', '零度层高度')}
@@ -602,7 +618,7 @@ function renderDetail() {
     <div class="panel">
       <h3>模型对比 · ${point.label} ${point.elevation}m <span class="hint">点击行切换上方模型</span></h3>
       <table class="tbl compare">
-        <thead><tr><th>模型</th><th>24h 雪 cm</th><th>72h 雪 cm</th><th>72h 雨 mm</th><th>7 天雪 cm</th><th>当前气温</th><th>雪深</th></tr></thead>
+        <thead><tr><th>模型</th><th>24h 雪 cm</th><th>72h 雪 cm</th><th>72h 雨 mm</th><th>7 天雪 cm</th><th>15 天雪 cm</th><th>当前气温</th><th>雪深</th></tr></thead>
         <tbody>${compareRows}</tbody>
       </table>
     </div>

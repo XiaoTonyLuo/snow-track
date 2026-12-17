@@ -1,5 +1,5 @@
 {
-  "forecast_days": 8,
+  "forecast_days": 16,
   "models": [
     "best_match",
     "ecmwf_ifs",
