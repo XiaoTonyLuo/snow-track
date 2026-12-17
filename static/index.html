@@ -1,0 +1,846 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snow Track · 雪场降雪看板</title>
+<style>
+  :root {
+    --bg: #0a1220;
+    --bg2: #0e1a2d;
+    --card: #101d31;
+    --card-hover: #14253d;
+    --line: rgba(125, 211, 252, 0.14);
+    --line-strong: rgba(125, 211, 252, 0.32);
+    --text: #e6f0fb;
+    --muted: #8aa0b8;
+    --dim: #5f748c;
+    --accent: #7dd3fc;
+    --accent-strong: #38bdf8;
+    --warm: #fbbf24;
+    --good: #4ade80;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(1200px 600px at 50% -200px, #12304d 0%, var(--bg) 55%, #070d17 100%);
+    background-attachment: fixed;
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 1400px; margin: 0 auto; padding: 0 24px 40px; }
+  header.top {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(10, 18, 32, 0.82);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--line);
+  }
+  .top-inner { max-width: 1400px; margin: 0 auto; padding: 16px 24px 12px; }
+  .brand-row { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 22px; letter-spacing: 0.5px; font-weight: 700; }
+  h1 .accent { color: var(--accent); }
+  .subtitle { color: var(--muted); font-size: 12px; }
+  .controls { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; margin-top: 12px; }
+  .group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .group-label { color: var(--dim); font-size: 12px; margin-right: 2px; }
+  .chip, .tab, select, .btn {
+    appearance: none;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text);
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s ease;
+  }
+  .chip:hover, .tab:hover, select:hover, .btn:hover { border-color: var(--line-strong); background: rgba(125, 211, 252, 0.08); }
+  .chip.active, .tab.active { background: var(--accent); border-color: var(--accent); color: #062133; font-weight: 600; }
+  select { border-radius: 8px; padding: 5px 8px; }
+  .btn { border-radius: 8px; }
+  .btn:disabled { opacity: 0.5; cursor: default; }
+  .status { margin-left: auto; color: var(--dim); font-size: 12px; }
+  .status .warn { color: var(--warm); }
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    gap: 14px;
+    margin-top: 20px;
+  }
+  .card {
+    background: linear-gradient(180deg, var(--card) 0%, #0d1829 100%);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px 16px 12px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, transform 0.15s ease, background 0.15s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .card:hover { border-color: var(--line-strong); background: var(--card-hover); transform: translateY(-1px); }
+  .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .card h3 { margin: 0; font-size: 16px; font-weight: 600; }
+  .meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .meta a, footer a { color: var(--accent); }
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; white-space: nowrap; font-weight: 600; }
+  .badge-xl { background: rgba(192, 132, 252, 0.18); color: #d8b4fe; border: 1px solid rgba(192, 132, 252, 0.45); }
+  .badge-lg { background: rgba(125, 211, 252, 0.16); color: #7dd3fc; border: 1px solid rgba(125, 211, 252, 0.45); }
+  .badge-md { background: rgba(56, 189, 248, 0.12); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.32); }
+  .badge-sm { background: rgba(148, 163, 184, 0.12); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.3); }
+  .hero { display: flex; align-items: baseline; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .hero-num { display: flex; align-items: baseline; gap: 4px; }
+  .num { font-size: 34px; font-weight: 700; letter-spacing: -0.5px; color: #f0f9ff; font-variant-numeric: tabular-nums; }
+  .unit { font-size: 13px; color: var(--accent); }
+  .hero-lbl { color: var(--dim); font-size: 11px; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 12px; }
+  .stats > div { display: flex; flex-direction: column; }
+  .stats b { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .stats span { font-size: 10px; color: var(--dim); }
+  .points { margin-top: 12px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.05); }
+  .pt-head, .pt-row { display: grid; grid-template-columns: 1.25fr 0.85fr 0.85fr 0.6fr auto; align-items: center; gap: 3px; }
+  .pt-head { color: var(--dim); font-size: 10px; padding-bottom: 3px; }
+  .pt-head span:nth-child(2), .pt-head span:nth-child(3), .pt-head span:nth-child(4) { text-align: right; }
+  .pt-row { padding: 4px 0; font-size: 11px; border-top: 1px dashed rgba(255, 255, 255, 0.055); }
+  .pt-row.pt-mid .pt-name { color: var(--text); }
+  .pt-name { color: var(--muted); white-space: nowrap; }
+  .pt-name em { font-style: normal; color: var(--dim); font-size: 10px; margin-left: 2px; }
+  .pt-snow { text-align: right; color: #bae6fd; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pt-rain { text-align: right; color: #6ee7b7; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pt-temp { text-align: right; font-variant-numeric: tabular-nums; }
+  .pt-temp.cold { color: #93c5fd; }
+  .pt-temp.warm { color: #fdba74; }
+  .pt-windy { color: var(--accent); text-decoration: none; font-size: 11px; text-align: right; white-space: nowrap; }
+  .pt-windy:hover { text-decoration: underline; }
+  .spark-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.05); }
+  .spark-svg { display: block; overflow: visible; }
+  .spark-lbl { fill: var(--dim); font-size: 8px; }
+  .spark-note { color: var(--dim); font-size: 10px; padding-bottom: 2px; text-align: right; }
+  .empty { color: var(--muted); padding: 40px 0; text-align: center; grid-column: 1 / -1; }
+  .overlay {
+    position: fixed; inset: 0; z-index: 50;
+    background: rgba(3, 8, 18, 0.72);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    display: none;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 4vh 16px;
+    overflow-y: auto;
+  }
+  .overlay.open { display: flex; }
+  .modal {
+    width: min(1000px, 96vw);
+    background: #0c1626;
+    border: 1px solid var(--line-strong);
+    border-radius: 16px;
+    padding: 22px 24px 26px;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55);
+  }
+  .detail-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
+  .detail-head h2 { margin: 0; font-size: 22px; }
+  .point-tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
+  .point-tabs .windy-link { margin-left: 6px; text-decoration: none; color: var(--accent); border-color: rgba(125, 211, 252, 0.35); }
+  .close {
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--muted);
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+    flex: none;
+  }
+  .close:hover { color: var(--text); border-color: var(--line-strong); }
+  .detail-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 18px 0 6px; }
+  .stat-box { background: rgba(125, 211, 252, 0.05); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .stat-box b { display: block; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat-box span { color: var(--muted); font-size: 11px; }
+  .panel { margin-top: 22px; }
+  .panel h3 { margin: 0 0 10px; font-size: 14px; color: var(--accent); font-weight: 600; letter-spacing: 0.3px; }
+  .panel h3 .hint { color: var(--dim); font-weight: 400; font-size: 11px; margin-left: 8px; }
+  .tbl { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .tbl th { color: var(--muted); font-weight: 500; font-size: 11px; text-align: right; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .tbl td { text-align: right; padding: 7px 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.045); }
+  .tbl th:first-child, .tbl td:first-child { text-align: left; }
+  .tbl.compare tr[data-model] { cursor: pointer; }
+  .tbl.compare tr[data-model]:hover td { background: rgba(125, 211, 252, 0.06); }
+  .tbl.compare tr.sel td { background: rgba(125, 211, 252, 0.12); color: #f0f9ff; }
+  .tbl.compare tr.sel td:first-child { color: var(--accent); font-weight: 600; }
+  .tbl .snow-val { color: #bae6fd; }
+  .tbl .rain-val { color: #6ee7b7; }
+  .tbl .cold { color: #93c5fd; }
+  .tbl .warm { color: #fdba74; }
+  .legend { display: flex; gap: 16px; color: var(--muted); font-size: 11px; margin-bottom: 6px; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  .chart-wrap { position: relative; width: 100%; }
+  .chart-svg { display: block; width: 100%; height: auto; }
+  .chart-tip {
+    position: absolute; display: none; pointer-events: none;
+    background: rgba(8, 17, 30, 0.95);
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 12px;
+    line-height: 1.55;
+    white-space: nowrap;
+    z-index: 5;
+    color: var(--text);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  }
+  .chart-tip b { color: var(--accent); font-weight: 600; }
+  footer { margin-top: 28px; color: var(--dim); font-size: 11px; line-height: 1.8; border-top: 1px solid var(--line); padding-top: 14px; }
+  footer code { color: var(--muted); background: rgba(255, 255, 255, 0.05); padding: 1px 5px; border-radius: 4px; }
+  @media (max-width: 640px) {
+    .wrap { padding: 0 12px 30px; }
+    .top-inner { padding: 12px 12px 10px; }
+    .status { margin-left: 0; width: 100%; }
+    .modal { padding: 16px 14px 20px; }
+    .tbl th, .tbl td { padding: 6px 5px; font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <div class="brand-row">
+      <h1>SNOW<span class="accent">TRACK</span></h1>
+      <span class="subtitle">雪场降雪看板 · Open-Meteo 多模型 · 每 15 分钟自动更新</span>
+    </div>
+    <div class="controls">
+      <div class="group" id="region-tabs"></div>
+      <div class="group" id="model-chips"></div>
+      <div class="group">
+        <span class="group-label">排序</span>
+        <select id="sort-select" title="降雪排序按综合模型计算，切换模型时卡片顺序不变">
+          <option value="s72">72h 降雪</option>
+          <option value="s24">24h 降雪</option>
+          <option value="s7">7 天降雪</option>
+          <option value="elev">海拔</option>
+          <option value="name">名称</option>
+        </select>
+      </div>
+      <button class="btn" id="refresh-btn">刷新</button>
+      <div class="status" id="status">加载中…</div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="cards" id="cards"><div class="empty">加载中…</div></div>
+  <footer>
+    数据源：<a href="https://open-meteo.com/" style="color:var(--muted)">Open-Meteo</a>（ECMWF IFS / AIFS、GFS、ICON、JMA、CMA GRAPES，均为公开模型）。
+    降雪单位 cm，降雨为 rain + showers（mm），雪深为模型雪深，零度层高度为 freezing level。
+    山顶、山脚取滑雪索道上下站，半山取区内站点或索道中段。海拔为地形估算值。点位来源：
+    <a href="https://openskidata.org/">OpenSkiData</a> /
+    <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors (ODbL)</a>。
+    Windy 按 WGS84 坐标定位，地名可能显示附近山峰或村镇。
+  </footer>
+</main>
+
+<div class="overlay" id="overlay">
+  <div class="modal" id="modal"></div>
+</div>
+
+<script>
+const MODEL_CHIP = {
+  best_match: '综合',
+  ecmwf_ifs: 'ECMWF',
+  ecmwf_aifs025_single: 'AIFS',
+  gfs_seamless: 'GFS',
+  icon_seamless: 'ICON',
+  jma_seamless: 'JMA',
+  cma_grapes_global: 'CMA',
+};
+const MODEL_NAME = {
+  best_match: 'Best Match 综合',
+  ecmwf_ifs: 'ECMWF IFS 9km',
+  ecmwf_aifs025_single: 'ECMWF AIFS',
+  gfs_seamless: 'GFS',
+  icon_seamless: 'ICON',
+  jma_seamless: 'JMA',
+  cma_grapes_global: 'CMA GRAPES',
+};
+const WD = ['日', '一', '二', '三', '四', '五', '六'];
+
+const state = {
+  data: null,
+  model: 'best_match',
+  region: '全部',
+  sort: 's72',
+  selected: null,
+  point: 'mid',
+  loading: false,
+};
+
+const $ = (id) => document.getElementById(id);
+
+function fmt(v, d = 1) {
+  return v == null || Number.isNaN(Number(v)) ? '—' : Number(v).toFixed(d);
+}
+function at(arr, i) {
+  return Array.isArray(arr) ? arr[i] : null;
+}
+function nowKey(tz) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date());
+  const g = (t) => parts.find((p) => p.type === t).value;
+  return `${g('year')}-${g('month')}-${g('day')}T${g('hour')}`;
+}
+function nowIndex(hourly, tz) {
+  const key = nowKey(tz);
+  const times = hourly.time || [];
+  const exact = times.indexOf(key);
+  if (exact !== -1) return exact;
+  let idx = 0;
+  for (let i = 0; i < times.length; i++) {
+    if (times[i] <= key) idx = i; else break;
+  }
+  return idx;
+}
+function sumRange(arr, start, count) {
+  if (!Array.isArray(arr)) return 0;
+  let s = 0;
+  const end = Math.min(arr.length, start + count);
+  for (let i = start; i < end; i++) s += arr[i] ?? 0;
+  return s;
+}
+
+function modelKeys(point) {
+  const order = state.data?.models || [];
+  return order.filter((m) => point.models[m]);
+}
+function getModel(point, model) {
+  return point.models[model] || point.models.best_match || point.models[modelKeys(point)[0]];
+}
+
+function pointByKey(resort, key) {
+  return resort.points.find((p) => p.key === key) || resort.points[0];
+}
+function midPoint(resort) {
+  return pointByKey(resort, 'mid');
+}
+function windyUrl(p) {
+  const lat = Number(p.lat).toFixed(5);
+  const lon = Number(p.lon).toFixed(5);
+  return `https://www.windy.com/${lat}/${lon}?snow,${lat},${lon},14`;
+}
+
+function rainSeries(h) {
+  const rain = h.rain || [];
+  const showers = h.showers || [];
+  const n = (h.time || []).length;
+  const out = new Array(n);
+  for (let k = 0; k < n; k++) {
+    const a = rain[k], b = showers[k];
+    out[k] = (a == null && b == null) ? null : (a ?? 0) + (b ?? 0);
+  }
+  return out;
+}
+function rainDaily(d, k) {
+  const a = at(d.rain_sum, k), b = at(d.showers_sum, k);
+  return (a == null && b == null) ? null : (a ?? 0) + (b ?? 0);
+}
+
+function metrics(point, model) {
+  const md = getModel(point, model || state.model);
+  const h = md.hourly;
+  const d = md.daily;
+  const i = nowIndex(h, point.tz);
+  const rain = rainSeries(h);
+  return {
+    md, h, d, i, rain,
+    s24: sumRange(h.snowfall, i, 24),
+    s72: sumRange(h.snowfall, i, 72),
+    s7: sumRange(h.snowfall, i, 168),
+    r24: sumRange(rain, i, 24),
+    r72: sumRange(rain, i, 72),
+    r7: sumRange(rain, i, 168),
+    temp: at(h.temperature_2m, i),
+    wind: at(h.wind_speed_10m, i),
+    gust: at(h.wind_gusts_10m, i),
+    depth: at(h.snow_depth, i),
+    fl: at(h.freezing_level_height, i),
+  };
+}
+
+function badgeFor(s72) {
+  if (s72 >= 40) return ['暴雪', 'badge-xl'];
+  if (s72 >= 20) return ['大雪', 'badge-lg'];
+  if (s72 >= 10) return ['中雪', 'badge-md'];
+  if (s72 >= 3) return ['小雪', 'badge-sm'];
+  return null;
+}
+
+function weekdayOf(dateStr) {
+  return WD[new Date(dateStr + 'T00:00:00Z').getUTCDay()];
+}
+function dayName(dateStr, k) {
+  if (k === 0) return '今天';
+  if (k === 1) return '明天';
+  if (k === 2) return '后天';
+  const d = new Date(dateStr + 'T00:00:00Z');
+  return `${d.getUTCMonth() + 1}/${d.getUTCDate()} 周${WD[d.getUTCDay()]}`;
+}
+
+function sparkSvg(d) {
+  const vals = (d.snowfall_sum || []).slice(0, 7).map((v) => v ?? 0);
+  const max = Math.max(1, ...vals);
+  const W = 168, H = 42, bw = W / 7, base = 30;
+  let out = '';
+  vals.forEach((v, k) => {
+    const h = v > 0 ? Math.max(2, (v / max) * 24) : 1;
+    const x = k * bw + 4;
+    const y = base - h;
+    const fill = v >= 5 ? '#7dd3fc' : '#3b82f6';
+    const label = (d.time && d.time[k]) ? `${d.time[k].slice(5)} 周${weekdayOf(d.time[k])}: ${fmt(v, 1)} cm` : '';
+    out += `<rect x="${x}" y="${y}" width="${bw - 8}" height="${h}" rx="1.5" fill="${fill}" opacity="${v > 0 ? 0.95 : 0.2}"><title>${label}</title></rect>`;
+    out += `<text x="${x + (bw - 8) / 2}" y="40" text-anchor="middle" class="spark-lbl">${k === 0 ? '今' : weekdayOf(d.time[k])}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" class="spark-svg">${out}</svg>`;
+}
+
+function renderChips() {
+  const data = state.data;
+  const el = $('model-chips');
+  const models = data ? data.models.filter((m) => data.resorts.some((r) => r.points.some((p) => p.models[m]))) : [];
+  if (state.model && models.length && !models.includes(state.model)) state.model = models[0];
+  el.innerHTML = `<span class="group-label">模型</span>` + models.map((m) =>
+    `<button class="chip ${m === state.model ? 'active' : ''}" data-model="${m}">${MODEL_CHIP[m] || m}</button>`
+  ).join('');
+  el.querySelectorAll('button').forEach((b) => {
+    b.onclick = () => { state.model = b.dataset.model; renderChips(); renderCards(); if (state.selected) renderDetail(); };
+  });
+}
+
+function renderTabs() {
+  const data = state.data;
+  const el = $('region-tabs');
+  const regions = ['全部', ...new Set(data ? data.resorts.map((r) => r.country).filter(Boolean) : [])];
+  if (!regions.includes(state.region)) state.region = '全部';
+  el.innerHTML = regions.map((r) =>
+    `<button class="tab ${r === state.region ? 'active' : ''}" data-region="${r}">${r}</button>`
+  ).join('');
+  el.querySelectorAll('button').forEach((b) => {
+    b.onclick = () => { state.region = b.dataset.region; renderTabs(); renderCards(); };
+  });
+}
+
+function renderCards() {
+  const el = $('cards');
+  const data = state.data;
+  if (!data) return;
+  const sortModel = data.models.includes('best_match') ? 'best_match' : state.model;
+  let items = data.resorts
+    .filter((r) => state.region === '全部' || r.country === state.region)
+    .map((r) => {
+      const mid = midPoint(r);
+      return { r, mid, m: metrics(mid, state.model), sm: metrics(mid, sortModel) };
+    });
+
+  const sorters = {
+    s72: (a, b) => b.sm.s72 - a.sm.s72,
+    s24: (a, b) => b.sm.s24 - a.sm.s24,
+    s7: (a, b) => b.sm.s7 - a.sm.s7,
+    elev: (a, b) => b.mid.elevation - a.mid.elevation,
+    name: (a, b) => a.r.name.localeCompare(b.r.name, 'zh'),
+  };
+  items.sort(sorters[state.sort] || sorters.s72);
+
+  if (!items.length) {
+    el.innerHTML = '<div class="empty">没有匹配的雪场</div>';
+    return;
+  }
+
+  el.innerHTML = items.map(({ r, mid, m }) => {
+    const badge = badgeFor(m.s72);
+    const pointRows = r.points.map((p) => {
+      const pm = metrics(p, state.model);
+      return `<div class="pt-row ${p.key === 'mid' ? 'pt-mid' : ''}" title="${p.landmark || p.label} · ${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}">
+        <span class="pt-name">${p.label} <em>${p.elevation}m</em></span>
+        <span class="pt-snow">${fmt(pm.s72, 1)} cm</span>
+        <span class="pt-rain">${fmt(pm.r72, 1)} mm</span>
+        <span class="pt-temp ${pm.temp != null && pm.temp <= 0 ? 'cold' : 'warm'}">${fmt(pm.temp, 1)}°</span>
+        <a class="pt-windy" href="${windyUrl(p)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Windy ↗</a>
+      </div>`;
+    }).join('');
+    return `
+    <article class="card" data-id="${r.id}">
+      <div class="card-top">
+        <div>
+          <h3>${r.name}</h3>
+          <div class="meta">${r.country} · ${r.area}</div>
+        </div>
+        ${badge ? `<span class="badge ${badge[1]}">${badge[0]}</span>` : ''}
+      </div>
+      <div class="hero">
+        <div class="hero-num"><span class="num">${fmt(m.s72, 1)}</span><span class="unit">cm</span></div>
+        <div class="hero-lbl">半山 ${mid.elevation}m · 未来 72h 降雪 · ${MODEL_NAME[state.model] || state.model}</div>
+      </div>
+      <div class="stats">
+        <div><b>${fmt(m.s24, 1)}</b><span>24h 降雪 cm</span></div>
+        <div><b>${fmt(m.s7, 1)}</b><span>7 天降雪 cm</span></div>
+        <div><b>${fmt(m.temp, 1)}°</b><span>当前气温</span></div>
+        <div><b>${fmt(m.gust, 0)}</b><span>阵风 km/h</span></div>
+      </div>
+      <div class="points">
+        <div class="pt-head"><span>点位</span><span>72h 雪</span><span>72h 雨</span><span>气温</span><span>Windy</span></div>
+        ${pointRows}
+      </div>
+      <div class="spark-row">
+        <div class="spark">${sparkSvg(m.d)}</div>
+        <div class="spark-note">今日起 7 天<br>日降雪 cm</div>
+      </div>
+    </article>`;
+  }).join('');
+
+  el.querySelectorAll('.card').forEach((c) => {
+    c.onclick = () => openDetail(c.dataset.id);
+  });
+}
+
+function renderStatus() {
+  const el = $('status');
+  const data = state.data;
+  if (!data) { el.textContent = ''; return; }
+  const t = new Date(data.generated_at);
+  const hh = String(t.getHours()).padStart(2, '0');
+  const mm = String(t.getMinutes()).padStart(2, '0');
+  const ss = String(t.getSeconds()).padStart(2, '0');
+  let txt = `更新于 ${hh}:${mm}:${ss} · 每 15 分钟自动刷新`;
+  if (data.stale) txt += ' · <span class="warn">获取失败，显示缓存</span>';
+  if (data.errors && data.errors.length) txt += ` · <span class="warn">${data.errors.length} 个雪场刷新失败，使用旧数据</span>`;
+  el.innerHTML = txt;
+}
+
+function statBox(value, label) {
+  return `<div class="stat-box"><b>${value}</b><span>${label}</span></div>`;
+}
+
+function renderDetail() {
+  const resort = state.data?.resorts.find((r) => r.id === state.selected);
+  if (!resort) return;
+  const point = pointByKey(resort, state.point);
+  const m = metrics(point, state.model);
+  const model = getModel(point, state.model);
+  const modelName = MODEL_NAME[state.model] || state.model;
+  const keys = modelKeys(point);
+
+  const pointChips = resort.points.map((p) =>
+    `<button class="chip ${p.key === point.key ? 'active' : ''}" data-point="${p.key}">${p.label} ${p.elevation}m</button>`
+  ).join('');
+
+  const compareRows = keys.map((k) => {
+    const mm = metrics(point, k);
+    return `<tr data-model="${k}" class="${k === state.model ? 'sel' : ''}">
+      <td>${MODEL_NAME[k] || k}</td>
+      <td class="snow-val">${fmt(mm.s24, 1)}</td>
+      <td class="snow-val">${fmt(mm.s72, 1)}</td>
+      <td class="rain-val">${fmt(mm.r72, 1)}</td>
+      <td class="snow-val">${fmt(mm.s7, 1)}</td>
+      <td class="${mm.temp != null && mm.temp <= 0 ? 'cold' : 'warm'}">${fmt(mm.temp, 1)}°</td>
+      <td>${mm.depth == null ? '—' : fmt(mm.depth * 100, 0) + ' cm'}</td>
+    </tr>`;
+  }).join('');
+
+  const dailyRows = (model.daily.time || []).map((t, k) => {
+    const d = model.daily;
+    const snow = at(d.snowfall_sum, k);
+    const rain = rainDaily(d, k);
+    const tmax = at(d.temperature_2m_max, k);
+    const tmin = at(d.temperature_2m_min, k);
+    const gust = at(d.wind_gusts_10m_max, k);
+    const precip = at(d.precipitation_sum, k);
+    return `<tr>
+      <td>${dayName(t, k)} <span style="color:var(--dim)">${t.slice(5)}</span></td>
+      <td class="snow-val">${fmt(snow, 1)}</td>
+      <td class="rain-val">${fmt(rain, 1)}</td>
+      <td class="${tmax != null && tmax <= 0 ? 'cold' : 'warm'}">${fmt(tmax, 1)}°</td>
+      <td class="${tmin != null && tmin <= 0 ? 'cold' : 'warm'}">${fmt(tmin, 1)}°</td>
+      <td>${fmt(gust, 0)}</td>
+      <td>${fmt(precip, 1)}</td>
+    </tr>`;
+  }).join('');
+
+  const modal = $('modal');
+  modal.innerHTML = `
+    <div class="detail-head">
+      <div>
+        <h2>${resort.name}</h2>
+        <div class="meta">${resort.country} · ${resort.area} · ${point.label} ${point.elevation} m · ${resort.tz} · 模型 ${modelName}</div>
+        <div class="meta">
+          ${point.landmark || point.label} · ${point.lat.toFixed(5)}°N, ${point.lon.toFixed(5)}°E
+          ${point.osm_way ? `· <a href="https://www.openstreetmap.org/way/${point.osm_way}?mlat=${point.lat}&amp;mlon=${point.lon}#map=16/${point.lat}/${point.lon}" target="_blank" rel="noopener">查看索道位置 ↗</a>` : ''}
+        </div>
+        <div class="point-tabs">
+          ${pointChips}
+          <a class="btn windy-link" href="${windyUrl(point)}" target="_blank" rel="noopener">Windy 打开 ↗</a>
+        </div>
+      </div>
+      <button class="close" id="detail-close" aria-label="关闭">×</button>
+    </div>
+    <div class="detail-stats">
+      ${statBox(fmt(m.s24, 1) + ' cm', `未来 24h 降雪 · ${point.label}`)}
+      ${statBox(fmt(m.s72, 1) + ' cm', `未来 72h 降雪 · ${point.label}`)}
+      ${statBox(fmt(m.r72, 1) + ' mm', `未来 72h 降雨 · ${point.label}`)}
+      ${statBox(fmt(m.s7, 1) + ' cm', '未来 7 天降雪')}
+      ${statBox(fmt(m.temp, 1) + '°C', '当前气温')}
+      ${statBox(m.depth == null ? '—' : fmt(m.depth * 100, 0) + ' cm', '模型雪深')}
+      ${statBox(m.fl == null ? '—' : Math.round(m.fl).toLocaleString() + ' m', '零度层高度')}
+      ${statBox(fmt(m.wind, 0) + ' / ' + fmt(m.gust, 0), '风速 / 阵风 km/h')}
+    </div>
+    <div class="panel">
+      <h3>模型对比 · ${point.label} ${point.elevation}m <span class="hint">点击行切换上方模型</span></h3>
+      <table class="tbl compare">
+        <thead><tr><th>模型</th><th>24h 雪 cm</th><th>72h 雪 cm</th><th>72h 雨 mm</th><th>7 天雪 cm</th><th>当前气温</th><th>雪深</th></tr></thead>
+        <tbody>${compareRows}</tbody>
+      </table>
+    </div>
+    <div class="panel">
+      <h3>逐小时降雪 / 降雨 / 气温 · ${point.label} ${point.elevation}m</h3>
+      <div class="legend">
+        <span><i style="background:#60c5f1"></i>降雪 (cm, 左轴)</span>
+        <span><i style="background:#34d399"></i>降雨 (mm, 左轴)</span>
+        <span><i style="background:#fbbf24;border-radius:50%"></i>气温 (°C, 右轴)</span>
+        <span><i style="background:#fbbf24;width:2px;height:12px"></i>当前时间</span>
+      </div>
+      <div class="chart-wrap" id="chart-wrap"><div class="chart-tip" id="chart-tip"></div></div>
+    </div>
+    <div class="panel">
+      <h3>逐日预报 · ${modelName} · ${point.label}</h3>
+      <table class="tbl daily">
+        <thead><tr><th>日期</th><th>降雪 cm</th><th>降雨 mm</th><th>最高 °C</th><th>最低 °C</th><th>阵风 km/h</th><th>降水 mm</th></tr></thead>
+        <tbody>${dailyRows}</tbody>
+      </table>
+    </div>
+  `;
+
+  $('detail-close').onclick = closeDetail;
+  modal.querySelectorAll('.point-tabs button[data-point]').forEach((b) => {
+    b.onclick = () => {
+      state.point = b.dataset.point;
+      renderDetail();
+    };
+  });
+  modal.querySelectorAll('.tbl.compare tr[data-model]').forEach((tr) => {
+    tr.onclick = () => {
+      state.model = tr.dataset.model;
+      renderChips();
+      renderCards();
+      renderDetail();
+    };
+  });
+  drawChart(model.hourly, m.i);
+}
+
+function niceStep(raw) {
+  const mag = Math.pow(10, Math.floor(Math.log10(Math.max(raw, 1e-6))));
+  const norm = raw / mag;
+  const step = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10;
+  return step * mag;
+}
+
+function drawChart(h, nowIdx) {
+  const wrap = $('chart-wrap');
+  const tip = $('chart-tip');
+  if (!wrap) return;
+  const W = 920, H = 320, M = { l: 44, r: 48, t: 16, b: 30 };
+  const pw = W - M.l - M.r, ph = H - M.t - M.b;
+  const n = (h.time || []).length;
+  if (!n) { wrap.innerHTML = '<div class="empty">无逐小时数据</div>'; return; }
+
+  const snow = (h.snowfall || []).map((v) => v ?? 0);
+  const rain = rainSeries(h).map((v) => v ?? 0);
+  const temp = h.temperature_2m || [];
+  const maxSnow = Math.max(0, ...snow, ...rain);
+  const snowStep = niceStep(Math.max(maxSnow / 4, 0.25));
+  const snowMax = snowStep * 4;
+
+  const temps = temp.filter((v) => v != null && !Number.isNaN(v));
+  let tMin = temps.length ? Math.min(...temps) : -10;
+  let tMax = temps.length ? Math.max(...temps) : 0;
+  if (tMax - tMin < 4) { const mid = (tMax + tMin) / 2; tMin = mid - 2; tMax = mid + 2; }
+  const tPad = (tMax - tMin) * 0.08;
+  tMin -= tPad; tMax += tPad;
+
+  const stepX = pw / n;
+  const xAt = (i) => M.l + (i + 0.5) * stepX;
+  const ySnow = (v) => M.t + ph - (v / snowMax) * ph;
+  const yTemp = (v) => M.t + ph - ((v - tMin) / (tMax - tMin)) * ph;
+
+  let svg = `<svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">`;
+
+  for (let k = 0; k <= 4; k++) {
+    const val = snowStep * k;
+    const y = ySnow(val);
+    svg += `<line x1="${M.l}" y1="${y}" x2="${M.l + pw}" y2="${y}" stroke="rgba(255,255,255,${k === 0 ? 0.18 : 0.06})"/>`;
+    const lbl = snowStep < 1 ? val.toFixed(2).replace(/0+$/, '').replace(/\.$/, '') : String(Math.round(val * 100) / 100);
+    svg += `<text x="${M.l - 8}" y="${y + 4}" text-anchor="end" fill="#8aa0b8" font-size="10">${lbl}</text>`;
+  }
+  svg += `<text x="${M.l - 8}" y="${M.t - 4}" text-anchor="end" fill="#60c5f1" font-size="10">cm/mm</text>`;
+  svg += `<text x="${M.l + pw + 8}" y="${yTemp(tMax) + 4}" text-anchor="start" fill="#fbbf24" font-size="10">${tMax.toFixed(1)}°</text>`;
+  svg += `<text x="${M.l + pw + 8}" y="${yTemp((tMax + tMin) / 2) + 4}" text-anchor="start" fill="#fbbf24" font-size="10" opacity="0.7">${((tMax + tMin) / 2).toFixed(1)}°</text>`;
+  svg += `<text x="${M.l + pw + 8}" y="${yTemp(tMin) + 4}" text-anchor="start" fill="#fbbf24" font-size="10">${tMin.toFixed(1)}°</text>`;
+
+  const slotW = Math.max(1.6, stepX * 0.78);
+  const halfW = Math.max(0.7, slotW / 2 - 0.3);
+  snow.forEach((v, i) => {
+    if (v <= 0) return;
+    const x = M.l + i * stepX + (stepX - slotW) / 2;
+    const y = ySnow(v);
+    svg += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${halfW.toFixed(1)}" height="${(ySnow(0) - y).toFixed(1)}" fill="#60c5f1" opacity="0.88"/>`;
+  });
+  rain.forEach((v, i) => {
+    if (v <= 0) return;
+    const x = M.l + i * stepX + (stepX - slotW) / 2 + halfW + 0.6;
+    const y = ySnow(v);
+    svg += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${halfW.toFixed(1)}" height="${(ySnow(0) - y).toFixed(1)}" fill="#34d399" opacity="0.82"/>`;
+  });
+
+  (h.time || []).forEach((t, i) => {
+    if (!t.endsWith('T00:00')) return;
+    const x = M.l + i * stepX;
+    svg += `<line x1="${x}" y1="${M.t}" x2="${x}" y2="${M.t + ph}" stroke="rgba(255,255,255,0.07)"/>`;
+    svg += `<text x="${x + 4}" y="${H - 10}" fill="#8aa0b8" font-size="10">${t.slice(5, 10)}</text>`;
+  });
+
+  let d = '';
+  let started = false;
+  temp.forEach((v, i) => {
+    if (v == null || Number.isNaN(v)) { started = false; return; }
+    const x = xAt(i), y = yTemp(v);
+    d += (started ? 'L' : 'M') + x.toFixed(1) + ',' + y.toFixed(1);
+    started = true;
+  });
+  if (d) svg += `<path d="${d}" fill="none" stroke="#fbbf24" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>`;
+
+  const nowX = M.l + (Math.min(Math.max(nowIdx, 0), n - 1) + 0.5) * stepX;
+  svg += `<line x1="${nowX}" y1="${M.t}" x2="${nowX}" y2="${M.t + ph}" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.6"/>`;
+  svg += `<text x="${nowX + 4}" y="${M.t + 10}" fill="#fbbf24" font-size="10" opacity="0.85">现在</text>`;
+
+  svg += `<line id="hover-line" x1="0" y1="${M.t}" x2="0" y2="${M.t + ph}" stroke="rgba(255,255,255,0.35)" stroke-width="1" style="display:none"/>`;
+  svg += `<rect id="hover-rect" x="${M.l}" y="${M.t}" width="${pw}" height="${ph}" fill="transparent"/>`;
+  svg += `</svg>`;
+  wrap.insertAdjacentHTML('afterbegin', svg);
+
+  const svgEl = wrap.querySelector('svg');
+  const hoverLine = wrap.querySelector('#hover-line');
+  const hoverRect = wrap.querySelector('#hover-rect');
+
+  hoverRect.addEventListener('mousemove', (e) => {
+    const r = svgEl.getBoundingClientRect();
+    const vx = ((e.clientX - r.left) / r.width) * W;
+    let idx = Math.floor((vx - M.l) / stepX);
+    idx = Math.min(Math.max(idx, 0), n - 1);
+    const x = xAt(idx);
+    hoverLine.setAttribute('x1', x);
+    hoverLine.setAttribute('x2', x);
+    hoverLine.style.display = '';
+    const s = snow[idx] ?? 0;
+    const rn = rain[idx] ?? 0;
+    const t = temp[idx];
+    const w = at(h.wind_speed_10m, idx);
+    const g = at(h.wind_gusts_10m, idx);
+    const timeStr = (h.time[idx] || '').slice(5).replace('T', ' ');
+    tip.innerHTML = `<b>${timeStr}</b><br>降雪 ${fmt(s, 2)} cm<br>降雨 ${fmt(rn, 2)} mm<br>气温 ${fmt(t, 1)} °C<br>风速 ${fmt(w, 0)} · 阵风 ${fmt(g, 0)} km/h`;
+    tip.style.display = 'block';
+    const wr = wrap.getBoundingClientRect();
+    let left = e.clientX - wr.left + 14;
+    const top = e.clientY - wr.top - 12;
+    if (left + tip.offsetWidth > wr.width) left = e.clientX - wr.left - tip.offsetWidth - 14;
+    tip.style.left = left + 'px';
+    tip.style.top = Math.max(0, top) + 'px';
+  });
+  hoverRect.addEventListener('mouseleave', () => {
+    tip.style.display = 'none';
+    hoverLine.style.display = 'none';
+  });
+}
+
+function openDetail(id) {
+  state.selected = id;
+  state.point = 'mid';
+  renderDetail();
+  $('overlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+  $('modal').scrollTop = 0;
+  history.replaceState(null, '', '#' + encodeURIComponent(id));
+}
+function closeDetail() {
+  state.selected = null;
+  $('overlay').classList.remove('open');
+  document.body.style.overflow = '';
+  $('modal').innerHTML = '';
+  history.replaceState(null, '', location.pathname + location.search);
+}
+
+async function fetchPayload(force) {
+  if (location.protocol !== 'file:') {
+    try {
+      const res = await fetch('/api/data' + (force ? '?force=1' : ''), { cache: 'no-store' });
+      if (res.ok) return await res.json();
+    } catch (e) { /* static hosting fallback */ }
+  }
+  const res = await fetch('./data.json', { cache: 'no-store' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return await res.json();
+}
+
+async function fetchData(force = false) {
+  if (state.loading) return;
+  state.loading = true;
+  const btn = $('refresh-btn');
+  btn.disabled = true;
+  btn.textContent = force ? '刷新中…' : '加载中…';
+  try {
+    const body = await fetchPayload(force);
+    if (body.error && !body.resorts) throw new Error(body.error);
+    state.data = body;
+    renderChips();
+    renderTabs();
+    renderCards();
+    renderStatus();
+    if (state.selected && body.resorts.some((r) => r.id === state.selected)) {
+      if (!$('overlay').classList.contains('open')) {
+        $('overlay').classList.add('open');
+        document.body.style.overflow = 'hidden';
+      }
+      renderDetail();
+    } else {
+      state.selected = null;
+    }
+  } catch (err) {
+    $('status').innerHTML = `<span class="warn">加载失败：${String(err.message || err)}</span>`;
+    if (!state.data) $('cards').innerHTML = `<div class="empty">加载失败：${String(err.message || err)}</div>`;
+  } finally {
+    state.loading = false;
+    btn.disabled = false;
+    btn.textContent = '刷新';
+  }
+}
+
+$('sort-select').addEventListener('change', (e) => {
+  state.sort = e.target.value;
+  renderCards();
+});
+$('refresh-btn').addEventListener('click', () => fetchData(true));
+$('overlay').addEventListener('click', (e) => {
+  if (e.target === $('overlay')) closeDetail();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && state.selected) closeDetail();
+});
+
+if (location.hash.length > 1) state.selected = decodeURIComponent(location.hash.slice(1));
+fetchData();
+setInterval(() => { if (!state.loading && !document.hidden) fetchData(); }, 15 * 60 * 1000);
+</script>
+</body>
+</html>
