@@ -800,14 +800,16 @@ function closeDetail() {
   history.replaceState(null, '', location.pathname + location.search);
 }
 
-const LIVE_HOURLY = ['snowfall', 'rain', 'showers', 'temperature_2m', 'wind_speed_10m', 'wind_gusts_10m', 'snow_depth', 'freezing_level_height'];
+const LIVE_HOURLY = ['snowfall', 'rain', 'showers', 'precipitation', 'temperature_2m', 'wind_speed_10m', 'wind_gusts_10m', 'snow_depth', 'freezing_level_height'];
 const LIVE_DAILY = ['snowfall_sum', 'rain_sum', 'showers_sum', 'temperature_2m_max', 'temperature_2m_min', 'wind_gusts_10m_max', 'precipitation_sum'];
 const LIVE_DIGITS = {
-  snowfall: 2, rain: 2, showers: 2, temperature_2m: 1, wind_speed_10m: 1, wind_gusts_10m: 1,
+  snowfall: 2, rain: 2, showers: 2, precipitation: 1, temperature_2m: 1, wind_speed_10m: 1, wind_gusts_10m: 1,
   snow_depth: 3, freezing_level_height: 0, snowfall_sum: 2, rain_sum: 1, showers_sum: 1,
   temperature_2m_max: 1, temperature_2m_min: 1, wind_gusts_10m_max: 1, precipitation_sum: 1,
 };
 const STATIC_STALE_SECONDS = 30 * 60;
+const LIVE_MIN_INTERVAL_SECONDS = 2 * 60 * 60;
+const LIVE_LAST_KEY = 'snowtrack_last_live';
 
 function liveClean(arr, digits) {
   if (!Array.isArray(arr)) return null;
@@ -826,16 +828,45 @@ function liveAvg(seriesList, digits) {
   }
   return out;
 }
+function liveDailyFromHourly(hourly) {
+  const time = hourly.time || [];
+  const dates = [];
+  const groups = [];
+  for (let i = 0; i < time.length; i++) {
+    const day = time[i].slice(0, 10);
+    if (!dates.length || dates[dates.length - 1] !== day) {
+      dates.push(day);
+      groups.push([]);
+    }
+    groups[groups.length - 1].push(i);
+  }
+  const agg = (arr, fn, digits) => {
+    if (!Array.isArray(arr)) return null;
+    return groups.map((ids) => {
+      const vals = ids.map((i) => arr[i]).filter((v) => v != null);
+      return vals.length ? Number(fn(vals).toFixed(digits)) : null;
+    });
+  };
+  const sum = (a) => a.reduce((x, y) => x + y, 0);
+  return {
+    time: dates,
+    snowfall_sum: agg(hourly.snowfall, sum, 2),
+    rain_sum: agg(hourly.rain, sum, 1),
+    showers_sum: agg(hourly.showers, sum, 1),
+    temperature_2m_max: agg(hourly.temperature_2m, (a) => Math.max(...a), 1),
+    temperature_2m_min: agg(hourly.temperature_2m, (a) => Math.min(...a), 1),
+    wind_gusts_10m_max: agg(hourly.wind_gusts_10m, (a) => Math.max(...a), 1),
+    precipitation_sum: agg(hourly.precipitation, sum, 1),
+  };
+}
 function livePointModels(data, models) {
   const hourlyRaw = data.hourly || {};
-  const dailyRaw = data.daily || {};
   const out = {};
   for (const m of models) {
     if (!(`snowfall_${m}` in hourlyRaw)) continue;
     const hourly = { time: hourlyRaw.time };
     for (const v of LIVE_HOURLY) hourly[v] = liveClean(hourlyRaw[`${v}_${m}`], LIVE_DIGITS[v]);
-    const daily = { time: dailyRaw.time };
-    for (const v of LIVE_DAILY) daily[v] = liveClean(dailyRaw[`${v}_${m}`], LIVE_DIGITS[v]);
+    const daily = liveDailyFromHourly(hourly);
     out[m] = { hourly, daily };
   }
   const members = models.filter((m) => m !== 'best_match' && out[m]);
@@ -861,7 +892,6 @@ async function liveFetchOne(resort, models, days) {
     longitude: pts.map((p) => p.lon).join(','),
     elevation: pts.map((p) => p.elevation).join(','),
     hourly: LIVE_HOURLY.join(','),
-    daily: LIVE_DAILY.join(','),
     timezone: resort.tz || 'auto',
     forecast_days: String(days),
     models: models.join(','),
@@ -957,10 +987,13 @@ async function fetchData(force = false) {
       if (cached.error && !cached.resorts) throw new Error(cached.error);
       applyData(cached);
       const age = cached.fetched_at ? Date.now() / 1000 - cached.fetched_at : Infinity;
-      if (force || age > STATIC_STALE_SECONDS) {
+      const lastLive = Number(localStorage.getItem(LIVE_LAST_KEY) || 0);
+      const liveDue = force || (age > STATIC_STALE_SECONDS && Date.now() / 1000 - lastLive > LIVE_MIN_INTERVAL_SECONDS);
+      if (liveDue) {
         $('status').innerHTML = force ? '正在从 Open-Meteo 拉取实时预报…' : '静态数据较旧，正在从 Open-Meteo 拉取实时预报…';
         try {
           applyData(await liveFetch(cached));
+          localStorage.setItem(LIVE_LAST_KEY, String(Date.now() / 1000));
         } catch (e) {
           renderStatus();
           $('status').innerHTML += ` · <span class="warn">实时拉取失败：${String(e.message || e)}</span>`;

@@ -143,6 +143,18 @@
       }
     },
     {
+      "id": "cortina",
+      "name": "白马 Cortina",
+      "country": "日本",
+      "area": "长野",
+      "tz": "Asia/Tokyo",
+      "points": {
+        "top": {"elevation": 1391, "lat": 36.78302, "lon": 137.87035, "landmark": "第 4 吊椅上站", "osm_way": 454962230},
+        "mid": {"elevation": 1085, "lat": 36.78206, "lon": 137.87699, "landmark": "第 4 吊椅下站", "osm_way": 454962230},
+        "base": {"elevation": 808, "lat": 36.77044, "lon": 137.88499, "landmark": "第 6 吊椅下站", "osm_way": 454962227}
+      }
+    },
+    {
       "id": "nozawa",
       "name": "野泽温泉",
       "country": "日本",

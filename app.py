@@ -32,6 +32,7 @@ HOURLY_VARS = [
     "snowfall",
     "rain",
     "showers",
+    "precipitation",
     "temperature_2m",
     "wind_speed_10m",
     "wind_gusts_10m",
@@ -51,6 +52,7 @@ DIGITS = {
     "snowfall": 2,
     "rain": 2,
     "showers": 2,
+    "precipitation": 1,
     "temperature_2m": 1,
     "wind_speed_10m": 1,
     "wind_gusts_10m": 1,
@@ -130,11 +132,41 @@ def _add_consensus(point_models, models):
     point_models["consensus"] = {"hourly": hourly, "daily": daily}
 
 
+def _daily_from_hourly(hourly):
+    time = hourly.get("time") or []
+    dates = []
+    groups = []
+    for i, t in enumerate(time):
+        day = t[:10]
+        if not dates or dates[-1] != day:
+            dates.append(day)
+            groups.append([])
+        groups[-1].append(i)
+
+    def agg(arr, fn, digits):
+        if not arr:
+            return None
+        out = []
+        for ids in groups:
+            vals = [arr[i] for i in ids if arr[i] is not None]
+            out.append(round(fn(vals), digits) if vals else None)
+        return out
+
+    return {
+        "time": dates,
+        "snowfall_sum": agg(hourly.get("snowfall"), sum, 2),
+        "rain_sum": agg(hourly.get("rain"), sum, 1),
+        "showers_sum": agg(hourly.get("showers"), sum, 1),
+        "temperature_2m_max": agg(hourly.get("temperature_2m"), max, 1),
+        "temperature_2m_min": agg(hourly.get("temperature_2m"), min, 1),
+        "wind_gusts_10m_max": agg(hourly.get("wind_gusts_10m"), max, 1),
+        "precipitation_sum": agg(hourly.get("precipitation"), sum, 1),
+    }
+
+
 def _parse_point(point_data, models):
     hourly_raw = point_data.get("hourly", {})
-    daily_raw = point_data.get("daily", {})
     hourly_time = hourly_raw.get("time", [])
-    daily_time = daily_raw.get("time", [])
 
     models_out = {}
     for m in models:
@@ -143,9 +175,7 @@ def _parse_point(point_data, models):
         hourly = {"time": hourly_time}
         for v in HOURLY_VARS:
             hourly[v] = _clean(hourly_raw.get(f"{v}_{m}"), DIGITS[v])
-        daily = {"time": daily_time}
-        for v in DAILY_VARS:
-            daily[v] = _clean(daily_raw.get(f"{v}_{m}"), DIGITS[v])
+        daily = _daily_from_hourly(hourly)
         has_data = any(
             v is not None
             for k in HOURLY_VARS for v in (hourly.get(k) or [])
@@ -177,7 +207,6 @@ def fetch_resort(resort, models, days):
         "latitude": ",".join(str(points_cfg[k]["lat"]) for k in keys),
         "longitude": ",".join(str(points_cfg[k]["lon"]) for k in keys),
         "hourly": ",".join(HOURLY_VARS),
-        "daily": ",".join(DAILY_VARS),
         "timezone": tz,
         "forecast_days": days,
         "models": ",".join(models),
