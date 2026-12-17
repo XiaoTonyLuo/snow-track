@@ -104,6 +104,32 @@ POINT_ORDER = ["top", "mid", "base"]
 POINT_LABELS = {"top": "山顶", "mid": "半山", "base": "山脚"}
 
 
+def _avg_series(series_list, digits):
+    n = len(series_list[0])
+    out = []
+    for i in range(n):
+        vals = [s[i] for s in series_list if s[i] is not None]
+        out.append(round(sum(vals) / len(vals), digits) if vals else None)
+    return out
+
+
+def _add_consensus(point_models, models):
+    members = [m for m in models if m != "best_match" and m in point_models]
+    if len(members) < 2:
+        return
+    hourly = {"time": point_models[members[0]]["hourly"]["time"]}
+    daily = {"time": point_models[members[0]]["daily"]["time"]}
+    for v in HOURLY_VARS:
+        series = [point_models[m]["hourly"].get(v) for m in members]
+        series = [s for s in series if s is not None]
+        hourly[v] = _avg_series(series, DIGITS[v]) if series else None
+    for v in DAILY_VARS:
+        series = [point_models[m]["daily"].get(v) for m in members]
+        series = [s for s in series if s is not None]
+        daily[v] = _avg_series(series, DIGITS[v]) if series else None
+    point_models["consensus"] = {"hourly": hourly, "daily": daily}
+
+
 def _parse_point(point_data, models):
     hourly_raw = point_data.get("hourly", {})
     daily_raw = point_data.get("daily", {})
@@ -173,6 +199,7 @@ def fetch_resort(resort, models, days):
         point_models = _parse_point(point_data, models)
         if not point_models:
             raise RuntimeError(f"no models returned for point {key}")
+        _add_consensus(point_models, models)
         points_out.append({
             "key": key,
             "label": POINT_LABELS.get(key, key),
@@ -201,6 +228,10 @@ def fetch_resort(resort, models, days):
 
 def fetch_all(cfg, previous=None):
     models = cfg.get("models", ["best_match"])
+    payload_models = list(models)
+    if "consensus" not in payload_models:
+        pos = payload_models.index("best_match") + 1 if "best_match" in payload_models else 0
+        payload_models.insert(pos, "consensus")
     days = int(cfg.get("forecast_days", 8))
     resorts = cfg["resorts"]
     prev_by_id = {}
@@ -231,7 +262,7 @@ def fetch_all(cfg, previous=None):
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "fetched_at": time.time(),
         "forecast_days": days,
-        "models": models,
+        "models": payload_models,
         "resorts": resorts_out,
         "errors": errors,
     }
