@@ -11,54 +11,6 @@
   ],
   "resorts": [
     {
-      "id": "wanlong",
-      "name": "万龙滑雪场",
-      "country": "国内",
-      "area": "崇礼 · 河北",
-      "tz": "Asia/Shanghai",
-      "points": {
-        "top": {"elevation": 2100, "lat": 40.9548, "lon": 115.39703, "landmark": "五索上站", "osm_way": 483990521},
-        "mid": {"elevation": 1879, "lat": 40.96129, "lon": 115.3917, "landmark": "三索上站", "osm_way": 1368988312},
-        "base": {"elevation": 1591, "lat": 40.96696, "lon": 115.38219, "landmark": "五索下站", "osm_way": 483990521}
-      }
-    },
-    {
-      "id": "genting",
-      "name": "云顶滑雪场",
-      "country": "国内",
-      "area": "崇礼 · 河北",
-      "tz": "Asia/Shanghai",
-      "points": {
-        "top": {"elevation": 2103, "lat": 40.95082, "lon": 115.4069, "landmark": "1 索上站", "osm_way": 469393391},
-        "mid": {"elevation": 1904, "lat": 40.94882, "lon": 115.4172, "landmark": "1 索中段", "osm_way": 469393391},
-        "base": {"elevation": 1714, "lat": 40.94694, "lon": 115.42783, "landmark": "1 索下站", "osm_way": 469393391}
-      }
-    },
-    {
-      "id": "beidahu",
-      "name": "北大湖滑雪度假区",
-      "country": "国内",
-      "area": "吉林市 · 吉林",
-      "tz": "Asia/Shanghai",
-      "points": {
-        "top": {"elevation": 1393, "lat": 43.41186, "lon": 126.65353, "landmark": "A 索上站", "osm_way": 1564657042},
-        "mid": {"elevation": 967, "lat": 43.40984, "lon": 126.63428, "landmark": "D 索中段", "osm_way": 917201342},
-        "base": {"elevation": 534, "lat": 43.4175, "lon": 126.61465, "landmark": "C 索下站", "osm_way": 917201340}
-      }
-    },
-    {
-      "id": "songhualake",
-      "name": "万科松花湖度假区",
-      "country": "国内",
-      "area": "吉林市 · 吉林",
-      "tz": "Asia/Shanghai",
-      "points": {
-        "top": {"elevation": 897, "lat": 43.66131, "lon": 126.61969, "landmark": "A 索上站", "osm_way": 896035812},
-        "mid": {"elevation": 586, "lat": 43.67023, "lon": 126.62192, "landmark": "A 索中站", "osm_way": 896035812},
-        "base": {"elevation": 334, "lat": 43.68288, "lon": 126.6198, "landmark": "A 索下站", "osm_way": 896035812}
-      }
-    },
-    {
       "id": "jiangjunshan",
       "name": "将军山滑雪场",
       "country": "国内",
@@ -80,6 +32,18 @@
         "top": {"elevation": 2765, "lat": 48.62961, "lon": 87.55464, "landmark": "7 号索道上站", "osm_way": 1127891930},
         "mid": {"elevation": 2111, "lat": 48.60626, "lon": 87.55273, "landmark": "1 号索道上站", "osm_way": 1127891932},
         "base": {"elevation": 1439, "lat": 48.58748, "lon": 87.55789, "landmark": "1 号索道下站", "osm_way": 1127891932}
+      }
+    },
+    {
+      "id": "xiling",
+      "name": "西岭雪山",
+      "country": "国内",
+      "area": "成都 · 四川",
+      "tz": "Asia/Shanghai",
+      "points": {
+        "top": {"elevation": 2336, "lat": 30.70103, "lon": 103.18304, "landmark": "1 号缆车上站", "osm_way": 781594379},
+        "mid": {"elevation": 2249, "lat": 30.69924, "lon": 103.18722, "landmark": "2 号缆车上站", "osm_way": 781594380},
+        "base": {"elevation": 2162, "lat": 30.7033, "lon": 103.18988, "landmark": "1 号缆车下站", "osm_way": 781594379}
       }
     },
     {
@@ -176,18 +140,6 @@
         "top": {"elevation": 2303, "lat": 36.67041, "lon": 138.52378, "landmark": "横手山第 3 索上站", "osm_way": 310082420},
         "mid": {"elevation": 1832, "lat": 36.67736, "lon": 138.51069, "landmark": "横手山第 2 索下站", "osm_way": 310082418},
         "base": {"elevation": 1705, "lat": 36.68347, "lon": 138.49966, "landmark": "横手山第 1 索 A 线下站", "osm_way": 310082417}
-      }
-    },
-    {
-      "id": "naeba",
-      "name": "苗场滑雪场",
-      "country": "日本",
-      "area": "新潟",
-      "tz": "Asia/Tokyo",
-      "points": {
-        "top": {"elevation": 1785, "lat": 36.78953, "lon": 138.75827, "landmark": "筍山吊椅上站", "osm_way": 391865129},
-        "mid": {"elevation": 1247, "lat": 36.79288, "lon": 138.77224, "landmark": "大斜面吊椅下站", "osm_way": 391865126},
-        "base": {"elevation": 904, "lat": 36.79319, "lon": 138.78407, "landmark": "王子第 1 缆车下站", "osm_way": 391119290}
       }
     },
     {
