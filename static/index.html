@@ -281,6 +281,7 @@ const state = {
   selected: null,
   point: 'mid',
   loading: false,
+  liveCooldownUntil: Number(localStorage.getItem('snowtrack_live_cooldown') || 0),
 };
 
 const $ = (id) => document.getElementById(id);
@@ -532,6 +533,12 @@ function renderStatus() {
   const mm = String(t.getMinutes()).padStart(2, '0');
   const ss = String(t.getSeconds()).padStart(2, '0');
   let txt = `更新于 ${hh}:${mm}:${ss} · 每 15 分钟自动刷新`;
+  if (state.liveCooldownUntil && state.liveCooldownUntil > Date.now() / 1000) {
+    const ct = new Date(state.liveCooldownUntil * 1000);
+    const ch = String(ct.getHours()).padStart(2, '0');
+    const cm = String(ct.getMinutes()).padStart(2, '0');
+    txt += ` · <span class="warn">Open-Meteo 限流，${ch}:${cm} 后自动重试</span>`;
+  }
   if (data.stale) txt += ' · <span class="warn">获取失败，显示缓存</span>';
   if (data.errors && data.errors.length) txt += ` · <span class="warn">${data.errors.length} 个雪场刷新失败，使用旧数据</span>`;
   el.innerHTML = txt;
@@ -808,8 +815,9 @@ const LIVE_DIGITS = {
   temperature_2m_max: 1, temperature_2m_min: 1, wind_gusts_10m_max: 1, precipitation_sum: 1,
 };
 const STATIC_STALE_SECONDS = 30 * 60;
-const LIVE_MIN_INTERVAL_SECONDS = 2 * 60 * 60;
+const LIVE_MIN_INTERVAL_SECONDS = 6 * 60 * 60;
 const LIVE_LAST_KEY = 'snowtrack_last_live';
+const LIVE_COOLDOWN_KEY = 'snowtrack_live_cooldown';
 
 function liveClean(arr, digits) {
   if (!Array.isArray(arr)) return null;
@@ -901,6 +909,14 @@ async function liveFetchOne(resort, models, days) {
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const res = await fetch(url);
+      if (res.status === 429) {
+        const retryAfter = Number(res.headers.get('Retry-After') || 0);
+        const resetAt = Number(res.headers.get('X-RateLimit-Reset') || 0);
+        const wait = resetAt ? Math.max(0, resetAt - Date.now() / 1000) : retryAfter;
+        const err = new Error('Open-Meteo HTTP 429');
+        err.retryAfter = wait || 3600;
+        throw err;
+      }
       if (!res.ok) throw new Error('Open-Meteo HTTP ' + res.status);
       const raw = await res.json();
       if (raw.error) throw new Error(raw.reason || 'Open-Meteo error');
@@ -911,6 +927,7 @@ async function liveFetchOne(resort, models, days) {
       };
     } catch (e) {
       lastErr = e;
+      if (e.retryAfter != null) throw e;
       if (attempt < 2) await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
     }
   }
@@ -929,6 +946,7 @@ async function liveFetch(base) {
       try {
         results[idx] = await liveFetchOne(r, models, days);
       } catch (e) {
+        if (e.retryAfter != null) throw e;
         errors.push({ resort: r.id, error: String(e.message || e) });
         results[idx] = r;
       }
@@ -987,17 +1005,32 @@ async function fetchData(force = false) {
       if (cached.error && !cached.resorts) throw new Error(cached.error);
       applyData(cached);
       const age = cached.fetched_at ? Date.now() / 1000 - cached.fetched_at : Infinity;
+      const nowSec = Date.now() / 1000;
       const lastLive = Number(localStorage.getItem(LIVE_LAST_KEY) || 0);
-      const liveDue = force || (age > STATIC_STALE_SECONDS && Date.now() / 1000 - lastLive > LIVE_MIN_INTERVAL_SECONDS);
+      const cooldownUntil = Number(localStorage.getItem(LIVE_COOLDOWN_KEY) || 0);
+      const inCooldown = nowSec < cooldownUntil;
+      const liveDue = force || (age > STATIC_STALE_SECONDS && !inCooldown && nowSec - lastLive > LIVE_MIN_INTERVAL_SECONDS);
       if (liveDue) {
         $('status').innerHTML = force ? '正在从 Open-Meteo 拉取实时预报…' : '静态数据较旧，正在从 Open-Meteo 拉取实时预报…';
         try {
           applyData(await liveFetch(cached));
           localStorage.setItem(LIVE_LAST_KEY, String(Date.now() / 1000));
-        } catch (e) {
+          localStorage.removeItem(LIVE_COOLDOWN_KEY);
+          state.liveCooldownUntil = 0;
           renderStatus();
-          $('status').innerHTML += ` · <span class="warn">实时拉取失败：${String(e.message || e)}</span>`;
+        } catch (e) {
+          if (e.retryAfter != null) {
+            const until = Math.floor(Date.now() / 1000 + e.retryAfter);
+            localStorage.setItem(LIVE_COOLDOWN_KEY, String(until));
+            state.liveCooldownUntil = until;
+            renderStatus();
+          } else {
+            renderStatus();
+            $('status').innerHTML += ` · <span class="warn">实时拉取失败：${String(e.message || e)}</span>`;
+          }
         }
+      } else {
+        renderStatus();
       }
     }
   } catch (err) {
